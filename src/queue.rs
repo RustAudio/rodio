@@ -125,7 +125,7 @@ impl SourcesQueueInput {
     }
 
     /// Removes all the sounds from the queue. Returns the number of sounds cleared.
-    /// 
+    ///
     /// Note: Callbacks from [SourcesQueueInput::append_with_callback] will not be called.
     pub fn clear(&self) -> usize {
         let mut sounds = self.next_sounds.lock().unwrap();

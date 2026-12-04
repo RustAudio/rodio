@@ -5,6 +5,7 @@ use std::time::Duration;
 use dasp_sample::FromSample;
 
 use crate::mixer::Mixer;
+use crate::queue::SourcesQueueOutput;
 use crate::source::{SeekError, Spatial};
 use crate::{Float, Player, Source};
 
@@ -23,21 +24,37 @@ struct SoundPositions {
 }
 
 impl SpatialPlayer {
-    /// Builds a new `SpatialPlayer`.
+    /// Builds a new `SpatialPlayer`, beginning playback on a stream.
     pub fn connect_new(
         mixer: &Mixer,
         emitter_position: [f32; 3],
         left_ear: [f32; 3],
         right_ear: [f32; 3],
     ) -> SpatialPlayer {
-        SpatialPlayer {
-            player: Player::connect_new(mixer),
+        let (player, queue) = SpatialPlayer::new(emitter_position, left_ear, right_ear);
+        mixer.add(queue);
+        player
+    }
+
+    /// Builds a new `SpatialPlayer`.
+    ///
+    /// Appending sources before adding the returned queue to a mixer lets the mixer start
+    /// with their channel count and sample rate.
+    pub fn new(
+        emitter_position: [f32; 3],
+        left_ear: [f32; 3],
+        right_ear: [f32; 3],
+    ) -> (SpatialPlayer, SourcesQueueOutput) {
+        let (player, queue) = Player::new();
+        let player = SpatialPlayer {
+            player,
             positions: Arc::new(Mutex::new(SoundPositions {
                 emitter_position,
                 left_ear,
                 right_ear,
             })),
-        }
+        };
+        (player, queue)
     }
 
     /// Sets the position of the sound emitter in 3 dimensional space.
@@ -218,5 +235,21 @@ impl SpatialPlayer {
     #[inline]
     pub fn get_pos(&self) -> Duration {
         self.player.get_pos()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::buffer::SamplesBuffer;
+    use crate::math::nz;
+    use crate::{Source, SpatialPlayer};
+
+    #[test]
+    fn new_reports_appended_source_format() {
+        let (player, queue) = SpatialPlayer::new([0.0; 3], [-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+
+        player.append(SamplesBuffer::new(nz!(1), nz!(44100), vec![0.5; 4]));
+        assert_eq!(queue.sample_rate(), nz!(44100));
+        assert_eq!(queue.channels(), nz!(2));
     }
 }

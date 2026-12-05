@@ -128,20 +128,6 @@ pub(crate) fn nearest_multiple_of_two(n: u32) -> u32 {
     }
 }
 
-/// Convert Float to Duration with appropriate precision for the Sample type.
-#[inline]
-#[must_use]
-pub(crate) fn duration_from_secs(secs: Float) -> Duration {
-    #[cfg(not(feature = "64bit"))]
-    {
-        Duration::from_secs_f32(secs)
-    }
-    #[cfg(feature = "64bit")]
-    {
-        Duration::from_secs_f64(secs)
-    }
-}
-
 /// Fast approximation of `exp(x)` using Horner's Method for Polynomial Evaluation.
 /// This function approximates the exponential function by evaluating the
 /// third-order Taylor polynomial using Horner's scheme, which reduces the

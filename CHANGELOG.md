@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed sources to detect parameter updates after mid-span seeks.
 - Fixed `Stoppable` and `Skippable` not signaling exhaustion.
 - Fixed `SpatialAudio` left and write channel swapping
+- Fixed `TrackPosition::get_pos` drifting after a seek, which was 13 ms off after 10 minutes of playback and fell further behind the longer it played. It no longer rounds in `f32` while adding up played spans (#942).
 
 ## Version [0.22.2] (2026-03-05)
 

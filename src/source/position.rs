@@ -1,8 +1,7 @@
 use std::time::Duration;
 
 use super::{SeekError, SpanTracker};
-use crate::common::{ChannelCount, Float, SampleRate};
-use crate::math::{duration_from_secs, duration_to_float};
+use crate::common::{ChannelCount, SampleRate};
 use crate::Source;
 
 /// Internal function that builds a `TrackPosition` object. See trait docs for
@@ -24,7 +23,10 @@ where
 #[derive(Debug)]
 pub struct TrackPosition<I> {
     input: I,
-    offset_duration: Float,
+    /// Seconds in the spans already played. Kept in `f64` whatever `Float` is: an
+    /// `f32` sum rounds the same way on every span, so the error grows for as long as
+    /// the source plays.
+    offset_duration: f64,
     span: SpanTracker,
 }
 
@@ -64,11 +66,11 @@ where
     /// track_position after speedup's and delay's.
     #[inline]
     pub fn get_pos(&self) -> Duration {
-        let seconds = self.span.samples_counted as Float
-            / self.input.sample_rate().get() as Float
-            / self.input.channels().get() as Float
+        let seconds = self.span.samples_counted as f64
+            / self.input.sample_rate().get() as f64
+            / self.input.channels().get() as f64
             + self.offset_duration;
-        duration_from_secs(seconds)
+        Duration::from_secs_f64(seconds)
     }
 }
 
@@ -94,7 +96,7 @@ where
             // samples_counted before resetting, so +1 gives the completed span count.
             let completed_samples = samples_before_boundary.saturating_add(1);
             self.offset_duration +=
-                completed_samples as Float / old_rate.get() as Float / old_channels.get() as Float;
+                completed_samples as f64 / old_rate.get() as f64 / old_channels.get() as f64;
         }
 
         Some(item)
@@ -135,7 +137,7 @@ where
     #[inline]
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
         self.input.try_seek(pos)?;
-        self.offset_duration = duration_to_float(pos);
+        self.offset_duration = pos.as_secs_f64();
         self.span.seek(pos, &self.input);
         Ok(())
     }

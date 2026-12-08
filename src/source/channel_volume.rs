@@ -94,7 +94,21 @@ where
 
     #[inline]
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.input.size_hint()
+        let inputs = self.input.channels().get() as usize;
+        let outputs = self.channel_volumes.len();
+        // What is left of the frame being played out.
+        let pending = match self.current_sample {
+            Some(_) => outputs - self.current_channel,
+            None => 0,
+        };
+        // Every input frame becomes one output frame.
+        let scale = |samples: usize| {
+            (samples / inputs)
+                .saturating_mul(outputs)
+                .saturating_add(pending)
+        };
+        let (lower, upper) = self.input.size_hint();
+        (scale(lower), upper.map(scale))
     }
 }
 

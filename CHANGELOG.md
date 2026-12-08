@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed sources to detect parameter updates after mid-span seeks.
 - Fixed `Stoppable` and `Skippable` not signaling exhaustion.
 - Fixed `SpatialAudio` left and write channel swapping
+- Fixed `ChannelVolume` and `Spatial` reporting their input's length from `size_hint` and `len` instead of their own.
 
 ## Version [0.22.2] (2026-03-05)
 

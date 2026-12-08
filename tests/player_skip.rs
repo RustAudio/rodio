@@ -23,7 +23,7 @@ fn play_after(controls: impl FnOnce(&Player)) -> (usize, Vec<i32>) {
     player.play();
     let heard: BTreeSet<i32> = (0..3000)
         .filter_map(|_| output.next())
-        .map(|sample| (sample as f64 * 10.0).round() as i32)
+        .map(|sample| (sample * 10.0).round() as i32)
         .filter(|level| *level != 0)
         .collect();
     assert_eq!(player.len(), 0, "length once everything has played");
@@ -95,7 +95,7 @@ fn skip_just_before_a_sound_ends_spares_the_next_one() {
 
     let second = (0..1500)
         .filter_map(|_| output.next())
-        .filter(|sample| (*sample as f64 - 0.2).abs() < 1e-6)
+        .filter(|sample| (*sample - 0.2).abs() < 1e-6)
         .count();
     assert_eq!(second, 500, "samples heard from the second sound");
     assert_eq!(player.len(), 0);

@@ -118,6 +118,7 @@ impl Player {
 
         let start_played = AtomicBool::new(false);
         let sound_count_clone = self.sound_count.clone();
+        let done_controls = self.controls.clone();
 
         let source = Done::new(
             source
@@ -130,7 +131,14 @@ impl Player {
                 .stoppable(),
             move |src| {
                 if !src.inner().skipped() {
-                    sound_count_clone.fetch_sub(1, Ordering::Relaxed);
+                    // A pending skip was meant for this sound, which has now ended
+                    // on its own. `skip_one` already took it off `sound_count`.
+                    let mut to_clear = done_controls.to_clear.lock().unwrap();
+                    if *to_clear > 0 {
+                        *to_clear -= 1;
+                    } else {
+                        sound_count_clone.fetch_sub(1, Ordering::Relaxed);
+                    }
                 }
             },
         )
@@ -285,9 +293,12 @@ impl Player {
     ///
     /// See `pause()` for information about pausing a `Player`.
     pub fn clear(&self) {
-        let len = self.sound_count.load(Ordering::SeqCst) as u32;
-        *self.controls.to_clear.lock().unwrap() = len;
-        self.sound_count.store(0, Ordering::Relaxed);
+        {
+            // Add to the skips that are still pending: `sound_count` already
+            // leaves those sounds out.
+            let mut to_clear = self.controls.to_clear.lock().unwrap();
+            *to_clear += self.sound_count.swap(0, Ordering::SeqCst) as u32;
+        }
         self.pause();
     }
 
@@ -297,12 +308,18 @@ impl Player {
     /// it will play the next one. Otherwise, the `Player` will finish as if
     /// it had finished playing a `Source` all the way through.
     pub fn skip_one(&self) {
-        let len = self.sound_count.load(Ordering::SeqCst) as u32;
         let mut to_clear = self.controls.to_clear.lock().unwrap();
-        if len > *to_clear {
+        // `sound_count` counts the sounds that are not yet marked to be skipped,
+        // so there is something to skip only while it is above zero.
+        if self
+            .sound_count
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |count| {
+                count.checked_sub(1)
+            })
+            .is_ok()
+        {
             *to_clear += 1;
         }
-        self.sound_count.fetch_sub(1, Ordering::SeqCst);
     }
 
     /// Stops the sink by emptying the queue.

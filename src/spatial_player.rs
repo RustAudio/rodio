@@ -188,7 +188,8 @@ impl SpatialPlayer {
 
     /// Attempts to seek to a given position in the current source.
     ///
-    /// This blocks between 0 and ~5 milliseconds.
+    /// This blocks between 0 and ~5 milliseconds at playback speed 1.0,
+    /// scaling inversely with speed (at speed 0.5 it can block up to ~10ms).
     ///
     /// As long as the duration of the source is known seek is guaranteed to saturate
     /// at the end of the source. For example given a source that reports a total duration

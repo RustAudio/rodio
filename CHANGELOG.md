@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added `Skippable::skipped` function to check if the inner source was skipped.
-- All sources now implement `ExactSizeIterator` when their inner source does.
+- All sources now implement `ExactSizeIterator` when their inner source does, except `Mix` (and thus `Crossfade`).
 - All sources now implement `Iterator::size_hint()`.
 - `Chirp` now implements `try_seek`.
 - Added `DEFAULT_SAMPLE_RATE` set to match `cpal::SAMPLE_RATE_48K`.
@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ensured decoders to always return complete frames, as well as `TakeDuration` when expired.
 - Breaking: `Zero::new_samples()` now returns `Result<Self, ZeroError>` requiring a frame-aligned number of samples.
 - Breaking: `SampleRateConverter` now wraps a `Source` instead of an `Iterator` and takes a `ResampleConfig`.
+- Breaking: `Mix` (and thus `Crossfade`) no longer implements `ExactSizeIterator`; its `len()` panicked for every exact-sized input. Use `size_hint()` (lower bound is the max of the inputs) or `count()` instead.
 - Improved queue, buffer, mixer and sample rate conversion performance.
 - Improved AGC algorithm, now ~25% faster and volume changes are more stable
 - Default sample rate changed from 44.1 kHz to 48 kHz consistently.

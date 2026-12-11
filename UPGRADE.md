@@ -16,6 +16,9 @@ changes and new features, see [CHANGELOG.md](CHANGELOG.md).
 - `Zero::new_samples()` now returns `Result<Zero, ZeroError>` instead of `Zero`.
   Previously the function accepted any `num_samples` value; passing one that is not a
   multiple of `channels` now returns an `Err` instead of producing a mis-aligned source.
+- `Mix` (and thus `Crossfade`) no longer implements `ExactSizeIterator`.
+  Its `len()` panicked for every exact-sized input; use `size_hint()`
+  (lower bound is the max of the inputs) or `count()` instead.
 
 # rodio 0.21.1 to 0.22
 - _Sink_ terms are replaced with _Player_ and _Stream_ terms replaced

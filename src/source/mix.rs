@@ -67,12 +67,10 @@ where
     }
 }
 
-impl<I1, I2> ExactSizeIterator for Mix<I1, I2>
-where
-    I1: Source + ExactSizeIterator,
-    I2: Source + ExactSizeIterator,
-{
-}
+// No ExactSizeIterator: inputs pass through UniformSourceIterator, whose
+// converted length (resampling, channel conversion, per-span format changes)
+// cannot be derived exactly from the inputs' lengths, so size_hint has no
+// exact upper bound for len() to rely on.
 
 impl<I1, I2> Source for Mix<I1, I2>
 where
@@ -117,5 +115,48 @@ where
         Err(SeekError::NotSupported {
             underlying_source: std::any::type_name::<Self>(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::buffer::SamplesBuffer;
+    use crate::math::nz;
+    use crate::Source;
+
+    fn buffer(data: Vec<crate::Sample>) -> SamplesBuffer {
+        SamplesBuffer::new(nz!(1), nz!(1), data)
+    }
+
+    #[test]
+    fn empty_mix_yields_no_samples() {
+        let mix = buffer(vec![]).mix(buffer(vec![]));
+        assert_eq!(mix.count(), 0);
+    }
+
+    #[test]
+    fn mix_uses_longer_input_length() {
+        // next() keeps yielding while either input has samples, so the
+        // output length is the max of the two input lengths.
+        let mix = buffer(vec![0.25]).mix(buffer(vec![0.25, 0.5]));
+        // Only the lower bound: the upper bound is UniformSourceIterator
+        // internals, not part of Mix's length semantics.
+        assert_eq!(mix.size_hint().0, 2);
+        assert_eq!(mix.collect::<Vec<_>>(), vec![0.5, 0.5]);
+
+        let mix = buffer(vec![0.25, 0.5]).mix(buffer(vec![0.25]));
+        assert_eq!(mix.collect::<Vec<_>>(), vec![0.5, 0.5]);
+    }
+
+    #[test]
+    fn mix_with_one_empty_input_yields_the_other() {
+        assert_eq!(
+            buffer(vec![]).mix(buffer(vec![0.5])).collect::<Vec<_>>(),
+            vec![0.5]
+        );
+        assert_eq!(
+            buffer(vec![0.5]).mix(buffer(vec![])).collect::<Vec<_>>(),
+            vec![0.5]
+        );
     }
 }

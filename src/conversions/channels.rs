@@ -93,14 +93,17 @@ where
     fn size_hint(&self) -> (usize, Option<usize>) {
         let (min, max) = self.input.size_hint();
 
+        let from = self.from.get() as usize;
+        let to = self.to.get() as usize;
         let consumed = std::cmp::min(self.from.get(), self.next_output_sample_pos) as usize;
+        let next_pos = self.next_output_sample_pos as usize;
 
-        let min = ((min + consumed) / self.from.get() as usize * self.to.get() as usize)
-            .saturating_sub(self.next_output_sample_pos as usize);
+        let min_frames = (min / from).saturating_add(((min % from) + consumed) / from);
+        let min = min_frames.saturating_mul(to).saturating_sub(next_pos);
 
-        let max = max.map(|max| {
-            ((max + consumed) / self.from.get() as usize * self.to.get() as usize)
-                .saturating_sub(self.next_output_sample_pos as usize)
+        let max = max.and_then(|max| {
+            let max_frames = (max / from).checked_add(((max % from) + consumed) / from)?;
+            Some(max_frames.checked_mul(to)?.saturating_sub(next_pos))
         });
 
         (min, max)
@@ -211,5 +214,19 @@ mod test {
         let input = vec![1.0, 2.0, 3.0, 4.0];
         let output = ChannelCountConverter::new(input.into_iter(), nz!(2), nz!(1));
         assert_eq!(output.len(), 2);
+    }
+
+    #[test]
+    fn size_hint_unbounded_source_does_not_overflow() {
+        let input = crate::source::Zero::new(nz!(1), nz!(48000));
+        let mut converter = ChannelCountConverter::new(input, nz!(1), nz!(2));
+        assert_eq!(converter.size_hint(), (usize::MAX, None));
+        assert!(converter.next().is_some());
+        assert_eq!(converter.size_hint(), (usize::MAX - 1, None));
+
+        let input = crate::source::Zero::new(nz!(2), nz!(48000));
+        let mut converter = ChannelCountConverter::new(input, nz!(2), nz!(1));
+        assert!(converter.next().is_some());
+        assert_eq!(converter.size_hint(), (usize::MAX / 2, None));
     }
 }

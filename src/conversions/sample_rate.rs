@@ -41,11 +41,6 @@ where
     /// and discards samples for down-sampling. This may introduce audible
     /// distortions in some cases (see [#584](https://github.com/RustAudio/rodio/issues/584)).
     ///
-    /// # Limitations
-    /// Some rate conversions where target rate is high and rates are mutual primes the sample
-    /// interpolation may cause numeric overflows. Conversion between usual sample rates
-    /// 2400, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, ... is expected to work.
-    ///
     /// # Panic
     /// Panics if `from`, `to` or `num_channels` are 0.
     #[inline]
@@ -154,8 +149,12 @@ where
             self.current_span_pos_in_chunk = 0;
         } else {
             // Finding the position of the first sample of the linear interpolation.
-            let req_left_sample =
-                (self.from * self.next_output_span_pos_in_chunk / self.to) % self.from;
+            // The product can exceed `u32::MAX` when `from` and `to` share no factor,
+            // so compute it in `u64`. The quotient is below `from`, so it fits in `u32`.
+            let req_left_sample = (u64::from(self.from)
+                * u64::from(self.next_output_span_pos_in_chunk)
+                / u64::from(self.to)) as u32
+                % self.from;
 
             // Advancing `self.current_span`, `self.next_span` and
             // `self.current_span_pos_in_chunk` until the latter variable
@@ -170,7 +169,8 @@ where
         // Note that `self.output_buffer` can be truncated if there is not enough data in
         // `self.next_span`.
         let mut result = None;
-        let numerator = (self.from * self.next_output_span_pos_in_chunk) % self.to;
+        let numerator = (u64::from(self.from) * u64::from(self.next_output_span_pos_in_chunk)
+            % u64::from(self.to)) as u32;
         for (off, (cur, next)) in self
             .current_span
             .iter()
@@ -384,5 +384,17 @@ mod test {
         let output = output.collect::<Vec<_>>();
         assert_eq!(output, [0.0, 5.0, 10.0, 15.0]);
         assert!((size_estimation as f32 / output.len() as f32).abs() < 2.0);
+    }
+
+    #[test]
+    fn coprime_rates_do_not_overflow() {
+        // 45_863 and 192_000 share no factor, so the ratio can't be reduced and
+        // `from * next_output_span_pos_in_chunk` goes past u32::MAX after
+        // 93_648 output samples (about half a second at 192 kHz).
+        let input = vec![0.25 as Sample; 23_373];
+        let output = SampleRateConverter::new(input.into_iter(), nz!(45_863), nz!(192_000), nz!(1))
+            .collect::<Vec<_>>();
+        assert!(output.len() > 93_648);
+        assert!(output.iter().all(|&s| s == 0.25));
     }
 }

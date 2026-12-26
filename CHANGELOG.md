@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+- `SampleRateConverter` overflowed (a panic in debug builds, stalled output in release
+  builds) when the source and target rates share no common factor, for example a sped-up
+  44.1 kHz source played on a 192 kHz device.
+
 ## Version [0.23.0] (2026-10-11)
 A minimal release for users blocked on old cpal version while we are working on a bigger release.
 
